@@ -8,8 +8,12 @@ use cryptaudit::{Confidence, ScanOptions, report, scan};
 const SOURCE: &str = "#[derive(Debug)]\nstruct SessionKey([u8; 32]);\n\
 fn connect() { let c = reqwest::Client::builder().danger_accept_invalid_certs(true).build(); }\n";
 
-fn scanned() -> cryptaudit::ScanReport {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("class");
+/// Each test scans its own directory: tests run in parallel, and one test's
+/// `remove_dir_all` must not pull the files out from under another.
+fn scanned(name: &str) -> cryptaudit::ScanReport {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("class")
+        .join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("src/lib.rs"), SOURCE).unwrap();
@@ -35,7 +39,7 @@ fn rules_are_classed_by_what_they_show() {
 
 #[test]
 fn text_output_lists_findings_before_hardening_and_counts_them_apart() {
-    let report = scanned();
+    let report = scanned("text");
     let shown: Vec<_> = report
         .findings
         .iter()
@@ -59,7 +63,7 @@ fn text_output_lists_findings_before_hardening_and_counts_them_apart() {
 
 #[test]
 fn json_and_sarif_carry_the_class() {
-    let report = scanned();
+    let report = scanned("json");
     let shown: Vec<_> = report.findings.iter().collect();
     let json: serde_json::Value =
         serde_json::from_str(&report::json(&report, &shown).unwrap()).unwrap();

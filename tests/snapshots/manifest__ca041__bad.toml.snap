@@ -1,0 +1,7 @@
+---
+source: tests/manifest.rs
+expression: snap
+---
+7:1-9 CA041 [medium/medium] `chacha20` encrypts without authentication, and no AEAD crate is a dependency: modified ciphertext goes undetected
+8:1-4 CA041 [medium/medium] `cbc` encrypts without authentication, and no AEAD crate is a dependency: modified ciphertext goes undetected
+12:1-8 CA041 [medium/medium] `salsa20` encrypts without authentication, and no AEAD crate is a dependency: modified ciphertext goes undetected

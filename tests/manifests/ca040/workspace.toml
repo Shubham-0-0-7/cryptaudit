@@ -1,0 +1,7 @@
+[workspace]
+members = ["crates/*"]
+
+[workspace.dependencies]
+ed25519-dalek = { version = "2", features = ["legacy_compatibility"] } # expect: CA040 high
+# a catalogue of versions, not a use: no CA041 here
+chacha20 = "0.9"

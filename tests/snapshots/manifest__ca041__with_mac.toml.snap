@@ -1,0 +1,5 @@
+---
+source: tests/manifest.rs
+expression: snap
+---
+7:1-4 CA041 [medium/low] `ctr` encrypts without authentication, and no AEAD crate is a dependency: modified ciphertext goes undetected; a MAC crate is present, so check that every ciphertext is authenticated

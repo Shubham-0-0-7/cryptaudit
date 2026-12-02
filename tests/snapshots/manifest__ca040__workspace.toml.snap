@@ -1,0 +1,5 @@
+---
+source: tests/manifest.rs
+expression: snap
+---
+5:47-67 CA040 [high/high] feature `legacy_compatibility` of `ed25519-dalek` disables signature checks, so signatures become malleable

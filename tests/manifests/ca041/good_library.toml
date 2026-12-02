@@ -1,0 +1,7 @@
+# A crate that is itself one of the AEAD libraries builds on the raw cipher.
+[package]
+name = "xsalsa20poly1305"
+version = "0.9.0"
+
+[dependencies]
+salsa20 = "0.10"

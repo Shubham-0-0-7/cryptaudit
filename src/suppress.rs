@@ -7,6 +7,8 @@
 //! // cryptaudit:allow-file(CA015) legacy module, rewritten in the next release
 //! ```
 //!
+//! In a `Cargo.toml` the comment starts with `#` instead of `//`.
+//!
 //! A reason is required. A directive without one does not suppress anything and
 //! produces a warning, so every silenced finding can be explained later.
 //!
@@ -126,11 +128,16 @@ pub struct Directives {
 impl Directives {
     pub fn parse(path: &Path, source: &str) -> Directives {
         let mut d = Directives::default();
+        let opener = if path.extension().is_some_and(|e| e == "toml") {
+            "#"
+        } else {
+            "//"
+        };
         for (i, line) in source.lines().enumerate() {
             let trimmed = line.trim_start();
-            let comment_only = trimmed.starts_with("//");
+            let comment_only = trimmed.starts_with(opener);
             d.source_lines.push(comment_only);
-            let Some(comment_at) = line.find("//") else {
+            let Some(comment_at) = line.find(opener) else {
                 continue;
             };
             let comment = &line[comment_at..];

@@ -1,0 +1,5 @@
+---
+source: tests/manifest.rs
+expression: snap
+---
+

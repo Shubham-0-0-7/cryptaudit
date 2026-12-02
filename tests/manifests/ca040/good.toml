@@ -1,0 +1,19 @@
+[package]
+name = "wallet"
+version = "0.1.0"
+
+[features]
+default = ["serde"]
+serde = ["ed25519-dalek/serde"]
+
+[dependencies]
+ed25519-dalek = { version = "2", features = ["rand_core", "zeroize"] }
+rustls = "0.23"
+# legacy_compatibility is mentioned in a comment only
+
+# Dev and build dependencies never reach a release binary's input.
+[dev-dependencies]
+ed25519-dalek = { version = "2", features = ["legacy_compatibility", "hazmat"] }
+
+[build-dependencies]
+curve25519-dalek = { version = "4", features = ["legacy_compatibility"] }

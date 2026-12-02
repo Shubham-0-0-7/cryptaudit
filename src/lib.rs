@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod finding;
+pub mod manifest;
 pub mod report;
 pub mod rules;
 pub mod secret;
@@ -40,7 +41,7 @@ pub struct ScanReport {
     pub errors: Vec<ScanError>,
 }
 
-/// Scans a directory tree or a single `.rs` file.
+/// Scans a directory tree, a single `.rs` file, or a single `Cargo.toml`.
 pub fn scan(root: &Path, opts: &ScanOptions) -> ScanReport {
     let rules = rules::all();
     let no_config = suppress::Config::default();
@@ -63,6 +64,9 @@ pub fn scan(root: &Path, opts: &ScanOptions) -> ScanReport {
             }),
         }
     }
+    let (manifests, mut sources): (Vec<_>, Vec<_>) = sources
+        .into_iter()
+        .partition(|(path, _)| manifest::is_manifest(path));
     if !opts.include_tests {
         let test_files = out_of_line_test_modules(&sources);
         sources.retain(|(path, _)| !test_files.contains(path));
@@ -101,7 +105,34 @@ pub fn scan(root: &Path, opts: &ScanOptions) -> ScanReport {
             }
         }
     }
+    for (display, text) in manifests {
+        match manifest::Manifest::parse(display.clone(), text, opts.include_tests) {
+            Ok(m) => {
+                report.files_scanned += 1;
+                let found = check_manifest(&m, &rules);
+                if opts.suppress {
+                    let directives = suppress::Directives::parse(&display, &m.text);
+                    report.warnings.extend(directives.warnings.iter().cloned());
+                    let (kept, n) = suppress::apply(found, &directives, config, root);
+                    report.suppressed += n;
+                    report.findings.extend(kept);
+                } else {
+                    report.findings.extend(found);
+                }
+            }
+            Err(e) => report.errors.push(ScanError {
+                path: display,
+                message: format!("invalid manifest: {}", e.message()),
+            }),
+        }
+    }
     report
+}
+
+pub fn check_manifest(m: &manifest::Manifest, rules: &[Box<dyn rules::Rule>]) -> Vec<Finding> {
+    let mut findings: Vec<Finding> = rules.iter().flat_map(|r| r.check_manifest(m)).collect();
+    findings.sort_by(|a, b| (a.line, a.column, a.rule).cmp(&(b.line, b.column, b.rule)));
+    findings
 }
 
 pub fn check_file(file: &ParsedFile, rules: &[Box<dyn rules::Rule>]) -> Vec<Finding> {
@@ -153,7 +184,7 @@ fn is_test_support_name(name: &str) -> bool {
         .any(|w| TEST_WORDS.contains(&w.as_str()))
 }
 
-/// Lists `.rs` files under `root`, honouring `.gitignore` and skipping `target/`.
+/// Lists `.rs` files and `Cargo.toml` manifests under `root`, honouring `.gitignore` and skipping `target/`.
 fn discover(root: &Path, include_tests: bool) -> Vec<PathBuf> {
     if root.is_file() {
         return vec![root.to_path_buf()];
@@ -174,11 +205,12 @@ fn discover(root: &Path, include_tests: bool) -> Vec<PathBuf> {
         .filter_map(Result::ok)
         .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
         .map(ignore::DirEntry::into_path)
-        .filter(|p| p.extension().is_some_and(|ext| ext == "rs"))
+        .filter(|p| p.extension().is_some_and(|ext| ext == "rs") || manifest::is_manifest(p))
         // `#[cfg(test)] mod tests;` lives in its own file, so the attribute is not in it.
         // Build scripts run on the developer's machine, not on attacker input.
         .filter(|p| {
             include_tests
+                || manifest::is_manifest(p)
                 || !p
                     .file_name()
                     .is_some_and(|n| n == "build.rs" || is_test_support_name(&n.to_string_lossy()))

@@ -86,7 +86,7 @@ A second analysis surface. Cheap to build, and no existing Rust tool does crypto
 
 | ID | Pattern | Rust-specific | Sev | Conf | Status |
 |---|---|---|---|---|---|
-| CA040 | Feature flags disabling constant-time backends | yes | High | Med | MVP |
+| CA040 | Feature flags switching off a security check | yes | High | Med | MVP |
 | CA041 | Raw cipher crate in deps with no AEAD crate present | yes | Med | Med | MVP |
 | CA042 | Incompatible major versions of RustCrypto trait crates | yes | Low | High | v2 |
 | CA043 | Crypto crate version with a RustSec advisory | no | High | High | MVP (delegate to `cargo-audit`) |
@@ -353,14 +353,29 @@ Two tasks read the same value before either increments. This is the Rust-idiomat
 
 ---
 
-### CA040 — Feature flags disabling constant-time backends
+### CA040 — Feature flags switching off a security check
 **Tier** C · **Manifest** · **Rust-specific: yes** · Sev High · Conf Med
 
-Several RustCrypto and dalek crates select an implementation backend by Cargo feature or target feature. A downstream manifest can silently fall back to a portable software path with different timing characteristics — **with no change to any line of source code.** No AST analysis can see this.
+Some crypto crates keep a weaker behaviour behind a Cargo feature, for interoperability with older implementations. Turning it on changes what the library accepts — **with no change to any line of source code.** No AST analysis can see this, and because Cargo features are additive across the build, one crate turning a feature on weakens every other user of the same library.
 
-**Detection:** curated table of `(crate, feature, hazard)`, checked against the resolved feature set from `cargo metadata`.
+```toml
+ed25519-dalek = { version = "2", features = ["legacy_compatibility"] }   # signatures become malleable
+```
 
-This is the strongest argument for the tool having a manifest analysis surface at all, and it has no Java analogue — Java has no equivalent of conditional compilation selecting a cryptographic backend.
+**Detection:** curated table of `(crate, feature, hazard)`, checked against `[dependencies]` (and target tables), `[workspace.dependencies]`, and `dep/feature` entries of `[features]` (one confidence level lower unless reachable from `default`). Every entry is taken from the crate's own documentation:
+
+| Crate | Feature | Hazard | Conf |
+|---|---|---|---|
+| `ed25519-dalek` | `legacy_compatibility` | "Unsafe: disables certain signature checks"; signatures become malleable | High |
+| `curve25519-dalek` | `legacy_compatibility` | `Scalar::from_bits`, unreduced scalars whose arithmetic is broken | Med |
+| `ed25519-dalek` | `hazmat` | raw signing API; misuse exposes the private key | Low |
+| `rustls` ≤ 0.21 | `dangerous_configuration` | custom certificate verifiers (see CA064) | Low |
+
+**Scope change from the original entry.** This pattern was first written as "feature flags disabling constant-time backends". Checking the crates did not support it: curve25519-dalek 4+ selects its backend with `RUSTFLAGS='--cfg curve25519_dalek_backend=..'`, not a Cargo feature (that is CA093, build environment), and RustCrypto's software fallbacks (`aes` fixslicing, `chacha20` soft) are themselves constant-time. No feature we could confirm swaps in a variable-time backend, so the rule covers features that switch off a check instead. A crate that adds such a feature belongs in the table.
+
+**Not yet:** the resolved feature set from `cargo metadata` (a feature turned on by a transitive dependency), and `default-features = false` dropping `zeroize` from `ed25519-dalek`/`curve25519-dalek` (a hardening report, would need its own rule ID).
+
+This is the strongest argument for the tool having a manifest analysis surface at all, and it has no Java analogue — Java has no equivalent of conditional compilation changing what a cryptographic library accepts.
 
 ---
 
@@ -368,6 +383,8 @@ This is the strongest argument for the tool having a manifest analysis surface a
 **Tier** C · **Manifest** · **Rust-specific: yes** · Sev Med · Conf Med
 
 The dependency-graph counterpart to CA022. Catches the mistake at the `Cargo.toml` level before any code is written.
+
+**Detection:** a direct dependency on `chacha20`, `salsa20`, `ctr`, `cbc`, `cfb-mode`, `cfb8`, `ofb`, `ecb`, `block-modes`, `rc4`, `hc-256` or `rabbit`, in a manifest with no AEAD or high-level crate (`aes-gcm`, `chacha20poly1305`, `ring`, `openssl`, `orion`, ...). Medium confidence; low when a MAC crate (`hmac`, `poly1305`, `cmac`, ...) is present, since encrypt-then-MAC by hand is legitimate. Skipped for `chacha20` with its `rng` feature, for `[workspace.dependencies]` (a version catalogue, not a use), and in crates that are themselves cipher, AEAD or MAC libraries.
 
 ---
 

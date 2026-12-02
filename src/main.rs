@@ -11,7 +11,7 @@ use cryptaudit::{Confidence, ScanOptions, Severity, report, rules};
 #[derive(Parser)]
 #[command(name = "cargo-cryptaudit", bin_name = "cargo cryptaudit", version)]
 struct Cli {
-    /// Crate directory or single .rs file to scan
+    /// Crate directory, single .rs file, or Cargo.toml to scan
     #[arg(default_value = ".")]
     path: PathBuf,
 

@@ -1,0 +1,15 @@
+[package]
+name = "vault"
+version = "0.1.0"
+
+[dependencies]
+aes = "0.8"
+chacha20 = "0.9" # expect: CA041 medium
+cbc = { version = "0.1", features = ["alloc"] } # expect: CA041 medium
+sha2 = "0.10"
+
+[target.'cfg(unix)'.dependencies]
+salsa20 = "0.10" # expect: CA041 medium
+
+[dev-dependencies]
+ctr = "0.9"

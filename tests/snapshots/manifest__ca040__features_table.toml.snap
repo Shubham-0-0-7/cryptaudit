@@ -1,0 +1,6 @@
+---
+source: tests/manifest.rs
+expression: snap
+---
+7:12-46 CA040 [high/high] feature `compat`, on by default, turns on feature `legacy_compatibility` of `ed25519-dalek`, which disables signature checks, so signatures become malleable
+8:13-37 CA040 [high/medium] opt-in feature `interop` turns on feature `legacy_compatibility` of `ed25519-dalek`, which disables signature checks, so signatures become malleable

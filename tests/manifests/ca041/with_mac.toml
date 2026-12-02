@@ -1,0 +1,8 @@
+[package]
+name = "tunnel"
+version = "0.1.0"
+
+[dependencies]
+aes = "0.8"
+ctr = "0.9" # expect: CA041 low
+hmac = "0.12"

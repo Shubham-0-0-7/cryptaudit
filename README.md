@@ -2,9 +2,9 @@
 
 Static analysis for cryptographic API misuse in Rust code.
 
-> **Status: early development.** Twenty-five rules are implemented. More are planned; see the [roadmap](#roadmap).
+> **Status: early development.** Twenty-seven rules are implemented. More are planned; see the [roadmap](#roadmap).
 
-Modern ciphers like ChaCha20-Poly1305 and AES-GCM are sound. Real systems still break because the API is used wrongly: a reused nonce, a hardcoded key, a tag compared with `==`, a secret printed through `#[derive(Debug)]`. `cryptaudit` looks for these mistakes in your source code.
+Modern ciphers like ChaCha20-Poly1305 and AES-GCM are sound. Real systems still break because the API is used wrongly: a reused nonce, a hardcoded key, a tag compared with `==`, a secret printed through `#[derive(Debug)]`. `cryptaudit` looks for these mistakes in your source code and in `Cargo.toml`.
 
 ## Install and run
 
@@ -131,6 +131,8 @@ reason = "legacy code, tracked in #42"
 | CA027 | hardcoded-key | high | a literal, `const` or `hex!` key or IV passed to a cipher or MAC constructor |
 | CA028 | nonce-reuse | critical | the same nonce used for two encryptions, reused across loop iterations, hardcoded, derived from the clock, or filled from a cloned RNG |
 | CA029 | password-compared-with-eq | high | a password or token parameter compared with `==` against a stored value, in a function named `check_user`, `verify_token`, `authenticate` and the like |
+| CA040 | insecure-cargo-feature | high | a Cargo feature that switches off a security check: `ed25519-dalek` `legacy_compatibility` (malleable signatures), `curve25519-dalek` `legacy_compatibility`; `ed25519-dalek` `hazmat` and `rustls` `dangerous_configuration` are low. Read from `Cargo.toml`, including `[features]` and `[workspace.dependencies]`; one level lower when only an opt-in feature of your crate turns it on |
+| CA041 | raw-cipher-without-aead | medium | a raw cipher crate (`chacha20`, `ctr`, `cbc`, `salsa20`, ...) in `Cargo.toml` with no AEAD crate (`chacha20poly1305`, `aes-gcm`, `ring`, ...); low when a MAC crate is also present |
 | CA062 | weak-password-hash-cost | medium | PBKDF2, bcrypt, scrypt or Argon2 with a literal work factor far below current guidance (for example PBKDF2 with 1,000 iterations, bcrypt cost 4) |
 | CA063 | fast-hash-of-password | high | a value named `password` passed to SHA-2, SHA-3, MD5, BLAKE2 or BLAKE3 instead of a password-hashing function; SHA-1 is low (breach-lookup services need it), and so is a public function named after the hash (`pub fn md5_hash`) |
 | CA064 | tls-certificate-validation-disabled | critical | `danger_accept_invalid_certs(true)`, `SslVerifyMode::NONE`, `ssl_verify_peer(false)`, a `ServerCertVerifier` that accepts everything; high for a literal, medium under an unrelated `if`, low when a setting about verification decides (`if config.accept_invalid_certs`): that is code offering the switch, not misusing it |
@@ -141,6 +143,8 @@ reason = "legacy code, tracked in #42"
 | CA079 | fixed-cbc-iv | high | a constant IV passed to a CBC cipher |
 
 CA010 to CA013, CA015 and CA016 are **hardening reports**: a type that derives `Debug`, a buffer that is not wiped. They matter only if something else goes wrong, and nothing in the code shows a leak happening. They are listed after the findings under their own heading, counted separately (`1 finding and 2 hardening reports in 1 file`), marked `"class": "hardening"` in JSON and SARIF, and do not change the exit status unless `--fail-on-hardening` is given. Every other rule points at code that is wrong on its own, such as a switched-off certificate check or a MAC compared with `==`.
+
+CA040 and CA041 read each `Cargo.toml` in the scanned tree (not `examples/`, `fuzz/` or other test directories, and not `[dev-dependencies]` or `[build-dependencies]`, unless `--include-tests`). They see only what the manifest itself declares: a feature turned on by another crate in the dependency graph needs `cargo metadata`, which a scanner that never builds the crate does not run. Silence them with a `#` comment: `# cryptaudit:allow(CA041) authenticated by the outer protocol`.
 
 Run `cargo cryptaudit --explain CA013` for the full description of a rule, with examples and known false positives.
 
@@ -168,7 +172,7 @@ Evaluation on real crates, with every finding labelled true or false positive, i
 - [x] CA023, CA071, CA072: weak and badly seeded RNGs
 - [x] CA015, CA016: missing or optimiser-elided zeroization
 - [x] CA024, CA025, CA062 to CA066: broken primitives, ECB, weak password hashing, disabled TLS and JWT checks (checked on 36 crates, not yet in a blind round; see [eval/triage.md](eval/triage.md))
-- [ ] `Cargo.toml` analysis
+- [x] `Cargo.toml` analysis: CA040 (a feature that switches off a security check) and CA041 (a raw cipher with no AEAD crate), from the manifest alone; resolved features from `cargo metadata` and CA043 (RustSec advisories, delegate to `cargo-audit`) are not done. Fixtures only, not yet measured in a blind round
 - [x] Inline suppression and `cryptaudit.toml`
 - [x] SARIF output (`--format sarif`)
 - [x] First evaluation on real crates ([eval/triage.md](eval/triage.md))

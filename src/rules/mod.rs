@@ -1,10 +1,12 @@
 use crate::finding::{Finding, Severity};
+use crate::manifest::Manifest;
 use crate::source::ParsedFile;
 
 mod bytes;
 mod ca010;
 mod compare;
 mod credential;
+mod deps;
 mod derives;
 mod kdf;
 mod keys;
@@ -28,7 +30,14 @@ pub struct RuleMeta {
 
 pub trait Rule: Sync {
     fn meta(&self) -> &'static RuleMeta;
-    fn check(&self, file: &ParsedFile) -> Vec<Finding>;
+    /// Findings in one `.rs` file.
+    fn check(&self, _file: &ParsedFile) -> Vec<Finding> {
+        Vec::new()
+    }
+    /// Findings in one `Cargo.toml`.
+    fn check_manifest(&self, _manifest: &Manifest) -> Vec<Finding> {
+        Vec::new()
+    }
 }
 
 pub fn all() -> Vec<Box<dyn Rule>> {
@@ -58,6 +67,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(tls::CertValidation),
         Box::new(tls::HostnameValidation),
         Box::new(tls::JwtValidation),
+        Box::new(deps::FeatureHazard),
+        Box::new(deps::RawCipherDep),
     ]
 }
 

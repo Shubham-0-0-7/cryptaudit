@@ -1,0 +1,8 @@
+---
+source: tests/manifest.rs
+expression: snap
+---
+6:47-67 CA040 [high/high] feature `legacy_compatibility` of `ed25519-dalek` disables signature checks, so signatures become malleable
+7:60-80 CA040 [high/medium] feature `legacy_compatibility` of `curve25519-dalek` enables `Scalar::from_bits`, which builds unreduced scalars whose arithmetic is broken
+14:6-12 CA040 [high/low] feature `hazmat` of `ed25519-dalek` exposes raw signing functions; signing with a mismatched public key leaks the private key
+18:43-66 CA040 [high/low] feature `dangerous_configuration` of `rustls` lets code replace certificate verification; check that any custom verifier verifies

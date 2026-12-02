@@ -1,0 +1,13 @@
+[package]
+name = "verifier"
+version = "0.1.0"
+
+[features]
+default = ["compat"]
+compat = ["ed25519-dalek/legacy_compatibility"] # expect: CA040 high
+interop = ["ed?/legacy_compatibility"] # expect: CA040 medium
+fast = ["ed25519-dalek/fast"]
+
+[dependencies]
+ed25519-dalek = "2"
+ed = { package = "ed25519-dalek", version = "2", optional = true }
